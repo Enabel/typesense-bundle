@@ -44,7 +44,7 @@ final class ObjectDenormalizerTest extends TestCase
             defaultSortingField: 'popularity',
         );
 
-        $registry = $this->createMock(MetadataRegistryInterface::class);
+        $registry = $this->createStub(MetadataRegistryInterface::class);
         $registry->method('get')->willReturn($metadata);
 
         $this->denormalizer = new ObjectDenormalizer($registry);
@@ -190,7 +190,7 @@ final class ObjectDenormalizerTest extends TestCase
             ],
         );
 
-        $registry = $this->createMock(MetadataRegistryInterface::class);
+        $registry = $this->createStub(MetadataRegistryInterface::class);
         $registry->method('get')->willReturn($metadata);
 
         $denormalizer = new ObjectDenormalizer($registry);
@@ -230,7 +230,7 @@ final class ObjectDenormalizerTest extends TestCase
             ],
         );
 
-        $registry = $this->createMock(MetadataRegistryInterface::class);
+        $registry = $this->createStub(MetadataRegistryInterface::class);
         $registry->method('get')->willReturn($metadata);
 
         $denormalizer = new ObjectDenormalizer($registry);
@@ -249,7 +249,7 @@ final class ObjectDenormalizerTest extends TestCase
 
     public function testNormalizeAndDenormalizeRoundTrip(): void
     {
-        $registry = $this->createMock(MetadataRegistryInterface::class);
+        $registry = $this->createStub(MetadataRegistryInterface::class);
         $metadata = new DocumentMetadata(
             collection: 'products',
             className: ValidProduct::class,

@@ -21,12 +21,7 @@ use Typesense\Exceptions\ObjectNotFound;
 
 final class CollectionTest extends TestCase
 {
-    private Collection $collection;
     private DocumentMetadata $metadata;
-    private \Typesense\Collection&\PHPUnit\Framework\MockObject\MockObject $typesenseCollection;
-    private DenormalizerInterface&\PHPUnit\Framework\MockObject\MockObject $denormalizer;
-    private DocumentNormalizerInterface&\PHPUnit\Framework\MockObject\MockObject $normalizer;
-    private Documents&\PHPUnit\Framework\MockObject\MockObject $documents;
 
     protected function setUp(): void
     {
@@ -37,19 +32,6 @@ final class CollectionTest extends TestCase
             idType: new IntType(),
             fields: [],
         );
-
-        $this->typesenseCollection = $this->createMock(\Typesense\Collection::class);
-        $this->documents = $this->createMock(Documents::class);
-        $this->typesenseCollection->method('getDocuments')->willReturn($this->documents);
-        $this->denormalizer = $this->createMock(DenormalizerInterface::class);
-        $this->normalizer = $this->createMock(DocumentNormalizerInterface::class);
-
-        $this->collection = new Collection(
-            $this->metadata,
-            $this->typesenseCollection,
-            $this->denormalizer,
-            $this->normalizer,
-        );
     }
 
     public function testItReturnsAResponseOnSearch(): void
@@ -57,7 +39,8 @@ final class CollectionTest extends TestCase
         $product = new \stdClass();
         $product->id = 1;
 
-        $this->documents->method('search')->willReturn([
+        $documents = $this->createStub(Documents::class);
+        $documents->method('search')->willReturn([
             'found' => 1,
             'out_of' => 100,
             'page' => 1,
@@ -70,11 +53,13 @@ final class CollectionTest extends TestCase
             'request_params' => ['per_page' => 10],
         ]);
 
-        $this->denormalizer->method('denormalize')
+        $denormalizer = $this->createMock(DenormalizerInterface::class);
+        $denormalizer->expects(self::once())
+            ->method('denormalize')
             ->with([['id' => '1', 'title' => 'Widget']], 'App\Entity\Product')
             ->willReturn([$product]);
 
-        $response = $this->collection->search(
+        $response = $this->createCollection($documents, $denormalizer)->search(
             Query::create('widget')->queryBy('title'),
         );
 
@@ -88,7 +73,8 @@ final class CollectionTest extends TestCase
 
     public function testItIncludesFacetCountsInSearchResponse(): void
     {
-        $this->documents->method('search')->willReturn([
+        $documents = $this->createStub(Documents::class);
+        $documents->method('search')->willReturn([
             'found' => 0,
             'out_of' => 100,
             'page' => 1,
@@ -114,9 +100,10 @@ final class CollectionTest extends TestCase
             'request_params' => ['per_page' => 10],
         ]);
 
-        $this->denormalizer->method('denormalize')->willReturn([]);
+        $denormalizer = $this->createStub(DenormalizerInterface::class);
+        $denormalizer->method('denormalize')->willReturn([]);
 
-        $response = $this->collection->search(Query::create());
+        $response = $this->createCollection($documents, $denormalizer)->search(Query::create());
 
         self::assertArrayHasKey('category', $response->facetCounts);
         $facet = $response->facetCounts['category'];
@@ -134,7 +121,8 @@ final class CollectionTest extends TestCase
         $product = new \stdClass();
         $product->id = 1;
 
-        $this->documents->method('search')->willReturn([
+        $documents = $this->createStub(Documents::class);
+        $documents->method('search')->willReturn([
             'found' => 10,
             'found_docs' => 25,
             'out_of' => 100,
@@ -153,10 +141,11 @@ final class CollectionTest extends TestCase
             'facet_counts' => [],
         ]);
 
-        $this->denormalizer->method('denormalize')
+        $denormalizer = $this->createStub(DenormalizerInterface::class);
+        $denormalizer->method('denormalize')
             ->willReturn([$product]);
 
-        $response = $this->collection->searchGrouped(
+        $response = $this->createCollection($documents, $denormalizer)->searchGrouped(
             Query::create('phone')->queryBy('title'),
             groupBy: 'category',
             groupLimit: 3,
@@ -176,11 +165,13 @@ final class CollectionTest extends TestCase
     {
         $rawResult = ['found' => 1, 'hits' => [['document' => ['id' => '1']]]];
 
-        $this->documents->method('search')
+        $documents = $this->createMock(Documents::class);
+        $documents->expects(self::once())
+            ->method('search')
             ->with(['q' => '*', 'query_by' => 'name'])
             ->willReturn($rawResult);
 
-        $result = $this->collection->searchRaw(['q' => '*', 'query_by' => 'name']);
+        $result = $this->createCollection($documents)->searchRaw(['q' => '*', 'query_by' => 'name']);
 
         self::assertSame($rawResult, $result);
     }
@@ -190,28 +181,32 @@ final class CollectionTest extends TestCase
         $product = new \stdClass();
         $product->id = 42;
 
-        $document = $this->createMock(\Typesense\Document::class);
+        $document = $this->createStub(\Typesense\Document::class);
         $document->method('retrieve')->willReturn(['id' => '42', 'title' => 'Widget']);
 
-        $this->documents->method('offsetGet')->with('42')->willReturn($document);
+        $documents = $this->createMock(Documents::class);
+        $documents->expects(self::once())->method('offsetGet')->with('42')->willReturn($document);
 
-        $this->denormalizer->method('denormalize')
+        $denormalizer = $this->createMock(DenormalizerInterface::class);
+        $denormalizer->expects(self::once())
+            ->method('denormalize')
             ->with([['id' => '42', 'title' => 'Widget']], 'App\Entity\Product')
             ->willReturn([$product]);
 
-        $result = $this->collection->find('42');
+        $result = $this->createCollection($documents, $denormalizer)->find('42');
 
         self::assertSame($product, $result);
     }
 
     public function testItReturnsNullWhenDocumentNotFound(): void
     {
-        $document = $this->createMock(\Typesense\Document::class);
+        $document = $this->createStub(\Typesense\Document::class);
         $document->method('retrieve')->willThrowException(new ObjectNotFound());
 
-        $this->documents->method('offsetGet')->with('99')->willReturn($document);
+        $documents = $this->createMock(Documents::class);
+        $documents->expects(self::once())->method('offsetGet')->with('99')->willReturn($document);
 
-        $result = $this->collection->find('99');
+        $result = $this->createCollection($documents)->find('99');
 
         self::assertNull($result);
     }
@@ -221,9 +216,10 @@ final class CollectionTest extends TestCase
         $document = $this->createMock(\Typesense\Document::class);
         $document->expects(self::once())->method('delete')->willReturn([]);
 
-        $this->documents->method('offsetGet')->with('42')->willReturn($document);
+        $documents = $this->createMock(Documents::class);
+        $documents->expects(self::once())->method('offsetGet')->with('42')->willReturn($document);
 
-        $this->collection->delete('42');
+        $this->createCollection($documents)->delete('42');
     }
 
     public function testItNormalizesAndCallsSdkOnUpsert(): void
@@ -231,16 +227,19 @@ final class CollectionTest extends TestCase
         $product = new \stdClass();
         $product->id = 1;
 
-        $this->normalizer->method('normalize')
+        $normalizer = $this->createMock(DocumentNormalizerInterface::class);
+        $normalizer->expects(self::once())
+            ->method('normalize')
             ->with([$product])
             ->willReturn([['id' => '1', 'title' => 'Widget']]);
 
-        $this->documents->expects(self::once())
+        $documents = $this->createMock(Documents::class);
+        $documents->expects(self::once())
             ->method('upsert')
             ->with(['id' => '1', 'title' => 'Widget'])
             ->willReturn([]);
 
-        $this->collection->upsert($product);
+        $this->createCollection($documents, normalizer: $normalizer)->upsert($product);
     }
 
     public function testItNormalizesAndCallsSdkOnImport(): void
@@ -248,14 +247,17 @@ final class CollectionTest extends TestCase
         $product1 = new \stdClass();
         $product2 = new \stdClass();
 
-        $this->normalizer->method('normalize')
+        $normalizer = $this->createMock(DocumentNormalizerInterface::class);
+        $normalizer->expects(self::once())
+            ->method('normalize')
             ->with([$product1, $product2])
             ->willReturn([
                 ['id' => '1', 'title' => 'One'],
                 ['id' => '2', 'title' => 'Two'],
             ]);
 
-        $this->documents->expects(self::once())
+        $documents = $this->createMock(Documents::class);
+        $documents->expects(self::once())
             ->method('import')
             ->with(
                 [['id' => '1', 'title' => 'One'], ['id' => '2', 'title' => 'Two']],
@@ -266,17 +268,19 @@ final class CollectionTest extends TestCase
                 ['success' => true],
             ]);
 
-        $this->collection->import([$product1, $product2]);
+        $this->createCollection($documents, normalizer: $normalizer)->import([$product1, $product2]);
     }
 
     public function testItThrowsOnImportFailure(): void
     {
         $product = new \stdClass();
 
-        $this->normalizer->method('normalize')
+        $normalizer = $this->createStub(DocumentNormalizerInterface::class);
+        $normalizer->method('normalize')
             ->willReturn([['id' => '1', 'title' => 'Bad']]);
 
-        $this->documents->method('import')
+        $documents = $this->createStub(Documents::class);
+        $documents->method('import')
             ->willReturn([
                 ['success' => false, 'error' => 'Bad data', 'document' => '{"id":"1"}'],
             ]);
@@ -284,6 +288,22 @@ final class CollectionTest extends TestCase
         $this->expectException(ImportException::class);
         $this->expectExceptionMessage('1 document(s) failed to import');
 
-        $this->collection->import([$product]);
+        $this->createCollection($documents, normalizer: $normalizer)->import([$product]);
+    }
+
+    private function createCollection(
+        Documents $documents,
+        ?DenormalizerInterface $denormalizer = null,
+        ?DocumentNormalizerInterface $normalizer = null,
+    ): Collection {
+        $typesenseCollection = $this->createStub(\Typesense\Collection::class);
+        $typesenseCollection->method('getDocuments')->willReturn($documents);
+
+        return new Collection(
+            $this->metadata,
+            $typesenseCollection,
+            $denormalizer ?? $this->createStub(DenormalizerInterface::class),
+            $normalizer ?? $this->createStub(DocumentNormalizerInterface::class),
+        );
     }
 }

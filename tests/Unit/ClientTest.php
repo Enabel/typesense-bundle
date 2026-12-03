@@ -12,20 +12,19 @@ use Enabel\Typesense\Metadata\DocumentMetadata;
 use Enabel\Typesense\Metadata\MetadataRegistryInterface;
 use Enabel\Typesense\Schema\SchemaBuilderInterface;
 use Enabel\Typesense\Type\IntType;
+use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use Typesense\Collections;
 use Typesense\Exceptions\ObjectAlreadyExists;
 
 final class ClientTest extends TestCase
 {
-    private Client $client;
-    private \Typesense\Client&\PHPUnit\Framework\MockObject\MockObject $typesenseClient;
-    private MetadataRegistryInterface&\PHPUnit\Framework\MockObject\MockObject $registry;
-    private DocumentNormalizerInterface&\PHPUnit\Framework\MockObject\MockObject $normalizer;
-    private SchemaBuilderInterface&\PHPUnit\Framework\MockObject\MockObject $schemaBuilder;
-    private DenormalizerInterface&\PHPUnit\Framework\MockObject\MockObject $denormalizer;
+    private MetadataRegistryInterface&Stub $registry;
+    private DocumentNormalizerInterface&Stub $normalizer;
+    private SchemaBuilderInterface&Stub $schemaBuilder;
+    private DenormalizerInterface&Stub $denormalizer;
     private DocumentMetadata $metadata;
-    private Collections&\PHPUnit\Framework\MockObject\MockObject $collections;
 
     protected function setUp(): void
     {
@@ -37,30 +36,19 @@ final class ClientTest extends TestCase
             fields: [],
         );
 
-        $this->typesenseClient = $this->createMock(\Typesense\Client::class);
-        $this->collections = $this->createMock(Collections::class);
-        $this->typesenseClient->method('getCollections')->willReturn($this->collections);
-        $this->registry = $this->createMock(MetadataRegistryInterface::class);
+        $this->registry = $this->createStub(MetadataRegistryInterface::class);
         $this->registry->method('get')->willReturn($this->metadata);
-        $this->normalizer = $this->createMock(DocumentNormalizerInterface::class);
-        $this->schemaBuilder = $this->createMock(SchemaBuilderInterface::class);
-        $this->denormalizer = $this->createMock(DenormalizerInterface::class);
-
-        $this->client = new Client(
-            $this->typesenseClient,
-            $this->registry,
-            $this->normalizer,
-            $this->schemaBuilder,
-            ['App\Entity\Product' => $this->denormalizer],
-        );
+        $this->normalizer = $this->createStub(DocumentNormalizerInterface::class);
+        $this->schemaBuilder = $this->createStub(SchemaBuilderInterface::class);
+        $this->denormalizer = $this->createStub(DenormalizerInterface::class);
     }
 
     public function testItReturnsACollectionInstance(): void
     {
-        $tsCollection = $this->createMock(\Typesense\Collection::class);
-        $this->collections->method('offsetGet')->with('products')->willReturn($tsCollection);
+        $tsCollection = $this->createStub(\Typesense\Collection::class);
+        $collections = $this->expectCollectionLookup($tsCollection);
 
-        $collection = $this->client->collection('App\Entity\Product');
+        $collection = $this->createClient($collections)->collection('App\Entity\Product');
 
         self::assertInstanceOf(Collection::class, $collection);
     }
@@ -77,11 +65,11 @@ final class ClientTest extends TestCase
             idType: new IntType(),
             fields: [],
         );
-        $this->registry = $this->createMock(MetadataRegistryInterface::class);
+        $this->registry = $this->createStub(MetadataRegistryInterface::class);
         $this->registry->method('get')->willReturn($unknownMetadata);
 
         $client = new Client(
-            $this->typesenseClient,
+            $this->createStub(\Typesense\Client::class),
             $this->registry,
             $this->normalizer,
             $this->schemaBuilder,
@@ -94,18 +82,22 @@ final class ClientTest extends TestCase
     public function testItBuildsSchemaAndCallsSdkOnCreate(): void
     {
         $schema = ['name' => 'products', 'fields' => []];
-        $this->schemaBuilder->method('build')->with($this->metadata)->willReturn($schema);
+        $schemaBuilder = $this->createMock(SchemaBuilderInterface::class);
+        $schemaBuilder->expects(self::once())
+            ->method('build')
+            ->with($this->metadata)
+            ->willReturn($schema);
 
-        $tsCollection = $this->createMock(\Typesense\Collection::class);
+        $tsCollection = $this->createStub(\Typesense\Collection::class);
         $tsCollection->method('exists')->willReturn(false);
-        $this->collections->method('offsetGet')->with('products')->willReturn($tsCollection);
+        $collections = $this->expectCollectionLookup($tsCollection);
 
-        $this->collections->expects(self::once())
+        $collections->expects(self::once())
             ->method('create')
             ->with($schema)
             ->willReturn([]);
 
-        $this->client->create('App\Entity\Product');
+        $this->createClient($collections, $schemaBuilder)->create('App\Entity\Product');
     }
 
     public function testItSkipsCreateIfCollectionAlreadyExists(): void
@@ -113,13 +105,13 @@ final class ClientTest extends TestCase
         $schema = ['name' => 'products', 'fields' => []];
         $this->schemaBuilder->method('build')->willReturn($schema);
 
-        $tsCollection = $this->createMock(\Typesense\Collection::class);
+        $tsCollection = $this->createStub(\Typesense\Collection::class);
         $tsCollection->method('exists')->willReturn(true);
-        $this->collections->method('offsetGet')->with('products')->willReturn($tsCollection);
+        $collections = $this->expectCollectionLookup($tsCollection);
 
-        $this->collections->expects(self::never())->method('create');
+        $collections->expects(self::never())->method('create');
 
-        $this->client->create('App\Entity\Product');
+        $this->createClient($collections)->create('App\Entity\Product');
     }
 
     public function testItHandlesObjectAlreadyExistsRaceCondition(): void
@@ -127,24 +119,48 @@ final class ClientTest extends TestCase
         $schema = ['name' => 'products', 'fields' => []];
         $this->schemaBuilder->method('build')->willReturn($schema);
 
-        $tsCollection = $this->createMock(\Typesense\Collection::class);
+        $tsCollection = $this->createStub(\Typesense\Collection::class);
         $tsCollection->method('exists')->willReturn(false);
-        $this->collections->method('offsetGet')->with('products')->willReturn($tsCollection);
+        $collections = $this->expectCollectionLookup($tsCollection);
 
-        $this->collections->method('create')
+        $collections->expects(self::once())
+            ->method('create')
             ->willThrowException(new ObjectAlreadyExists('Already exists'));
 
-        $this->client->create('App\Entity\Product');
-
-        self::assertTrue(true);
+        $this->createClient($collections)->create('App\Entity\Product');
     }
 
     public function testItDeletesTheCollectionOnDrop(): void
     {
         $tsCollection = $this->createMock(\Typesense\Collection::class);
         $tsCollection->expects(self::once())->method('delete')->willReturn([]);
-        $this->collections->method('offsetGet')->with('products')->willReturn($tsCollection);
+        $collections = $this->expectCollectionLookup($tsCollection);
 
-        $this->client->drop('App\Entity\Product');
+        $this->createClient($collections)->drop('App\Entity\Product');
+    }
+
+    private function expectCollectionLookup(\Typesense\Collection $tsCollection): Collections&MockObject
+    {
+        $collections = $this->createMock(Collections::class);
+        $collections->expects(self::once())
+            ->method('offsetGet')
+            ->with('products')
+            ->willReturn($tsCollection);
+
+        return $collections;
+    }
+
+    private function createClient(Collections $collections, ?SchemaBuilderInterface $schemaBuilder = null): Client
+    {
+        $typesenseClient = $this->createStub(\Typesense\Client::class);
+        $typesenseClient->method('getCollections')->willReturn($collections);
+
+        return new Client(
+            $typesenseClient,
+            $this->registry,
+            $this->normalizer,
+            $schemaBuilder ?? $this->schemaBuilder,
+            ['App\Entity\Product' => $this->denormalizer],
+        );
     }
 }

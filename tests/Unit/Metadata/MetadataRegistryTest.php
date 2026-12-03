@@ -68,7 +68,7 @@ final class MetadataRegistryTest extends TestCase
             fields: [],
         );
 
-        $reader = $this->createMock(MetadataReaderInterface::class);
+        $reader = $this->createStub(MetadataReaderInterface::class);
         $reader->method('read')->willReturn($original);
 
         $registry = new MetadataRegistry($reader, 'myapp_');
@@ -89,7 +89,7 @@ final class MetadataRegistryTest extends TestCase
             fields: [],
         );
 
-        $reader = $this->createMock(MetadataReaderInterface::class);
+        $reader = $this->createStub(MetadataReaderInterface::class);
         $reader->method('read')->willReturn($original);
 
         $registry = new MetadataRegistry($reader, '');

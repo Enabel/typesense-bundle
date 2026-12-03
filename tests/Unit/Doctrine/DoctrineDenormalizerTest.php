@@ -11,18 +11,19 @@ use Enabel\Typesense\Metadata\DocumentMetadata;
 use Enabel\Typesense\Metadata\MetadataRegistryInterface;
 use Enabel\Typesense\Type\IntType;
 use Enabel\Typesense\Type\StringType;
+use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 
 final class DoctrineDenormalizerTest extends TestCase
 {
-    private EntityManagerInterface $em;
-    private MetadataRegistryInterface $registry;
+    private EntityManagerInterface&Stub $em;
+    private MetadataRegistryInterface&Stub $registry;
     private DoctrineDenormalizer $denormalizer;
 
     protected function setUp(): void
     {
-        $this->em = $this->createMock(EntityManagerInterface::class);
-        $this->registry = $this->createMock(MetadataRegistryInterface::class);
+        $this->em = $this->createStub(EntityManagerInterface::class);
+        $this->registry = $this->createStub(MetadataRegistryInterface::class);
         $this->denormalizer = new DoctrineDenormalizer($this->em, $this->registry);
     }
 
