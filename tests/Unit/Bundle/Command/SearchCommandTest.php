@@ -10,19 +10,21 @@ use Enabel\Typesense\CollectionInterface;
 use Enabel\Typesense\Metadata\DocumentMetadata;
 use Enabel\Typesense\Metadata\MetadataRegistryInterface;
 use Enabel\Typesense\Type\IntType;
+use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Console\Tester\CommandTester;
 
 final class SearchCommandTest extends TestCase
 {
-    private ClientInterface $client;
-    private MetadataRegistryInterface $registry;
-    private CollectionInterface $collection;
+    private ClientInterface&Stub $client;
+    private MetadataRegistryInterface&Stub $registry;
+    private CollectionInterface&MockObject $collection;
 
     protected function setUp(): void
     {
-        $this->client = $this->createMock(ClientInterface::class);
-        $this->registry = $this->createMock(MetadataRegistryInterface::class);
+        $this->client = $this->createStub(ClientInterface::class);
+        $this->registry = $this->createStub(MetadataRegistryInterface::class);
         $this->collection = $this->createMock(CollectionInterface::class);
 
         $this->client->method('collection')->willReturn($this->collection);

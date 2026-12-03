@@ -17,10 +17,10 @@ final class DoctrineDataProviderTest extends TestCase
         $entityA = new \stdClass();
         $entityB = new \stdClass();
 
-        $query = $this->createMock(Query::class);
+        $query = $this->createStub(Query::class);
         $query->method('toIterable')->willReturn(new \ArrayIterator([$entityA, $entityB]));
 
-        $qb = $this->createMock(QueryBuilder::class);
+        $qb = $this->createStub(QueryBuilder::class);
         $qb->method('select')->willReturnSelf();
         $qb->method('from')->willReturnSelf();
         $qb->method('getQuery')->willReturn($query);

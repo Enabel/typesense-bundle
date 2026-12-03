@@ -17,14 +17,14 @@ final class ImportCommandTest extends TestCase
     {
         $entities = array_map(fn(int $i) => (object) ['id' => $i], range(1, 150));
 
-        $provider = $this->createMock(DataProviderInterface::class);
+        $provider = $this->createStub(DataProviderInterface::class);
         $provider->method('provide')->willReturn(new \ArrayIterator($entities));
 
         $collection = $this->createMock(CollectionInterface::class);
         // 100 + 50 = 2 import calls
         $collection->expects(self::exactly(2))->method('import');
 
-        $client = $this->createMock(ClientInterface::class);
+        $client = $this->createStub(ClientInterface::class);
         $client->method('collection')->willReturn($collection);
 
         $command = new ImportCommand(
@@ -54,14 +54,15 @@ final class ImportCommandTest extends TestCase
 
     public function testItImportsOnlyTheSpecifiedClass(): void
     {
-        $provider = $this->createMock(DataProviderInterface::class);
+        $provider = $this->createStub(DataProviderInterface::class);
         $provider->method('provide')->willReturn(new \ArrayIterator([(object) ['id' => 1]]));
 
         $collection = $this->createMock(CollectionInterface::class);
         $collection->expects(self::once())->method('import');
 
         $client = $this->createMock(ClientInterface::class);
-        $client->method('collection')
+        $client->expects(self::once())
+            ->method('collection')
             ->with('App\Entity\User')
             ->willReturn($collection);
 
@@ -69,7 +70,7 @@ final class ImportCommandTest extends TestCase
             $client,
             ['App\Entity\Product', 'App\Entity\User'],
             [
-                'App\Entity\Product' => $this->createMock(DataProviderInterface::class),
+                'App\Entity\Product' => $this->createStub(DataProviderInterface::class),
                 'App\Entity\User' => $provider,
             ],
         );

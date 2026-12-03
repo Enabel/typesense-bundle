@@ -44,7 +44,7 @@ final class DocumentNormalizerTest extends TestCase
             defaultSortingField: 'popularity',
         );
 
-        $registry = $this->createMock(MetadataRegistryInterface::class);
+        $registry = $this->createStub(MetadataRegistryInterface::class);
         $registry->method('get')->willReturn($metadata);
 
         $this->normalizer = new DocumentNormalizer($registry);
@@ -153,7 +153,7 @@ final class DocumentNormalizerTest extends TestCase
             ],
         );
 
-        $registry = $this->createMock(MetadataRegistryInterface::class);
+        $registry = $this->createStub(MetadataRegistryInterface::class);
         $registry->method('get')->willReturn($metadata);
 
         $normalizer = new DocumentNormalizer($registry);
@@ -182,7 +182,7 @@ final class DocumentNormalizerTest extends TestCase
             ],
         );
 
-        $registry = $this->createMock(MetadataRegistryInterface::class);
+        $registry = $this->createStub(MetadataRegistryInterface::class);
         $registry->method('get')->willReturn($metadata);
 
         $normalizer = new DocumentNormalizer($registry);
@@ -209,7 +209,7 @@ final class DocumentNormalizerTest extends TestCase
             ],
         );
 
-        $registry = $this->createMock(MetadataRegistryInterface::class);
+        $registry = $this->createStub(MetadataRegistryInterface::class);
         $registry->method('get')->willReturn($metadata);
 
         $normalizer = new DocumentNormalizer($registry);
